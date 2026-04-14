@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>University of Denver — A Living Timeline</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+  :root {
+    --crimson: #BA0C2F;
+    --crimson-sec: #D55154;
+    --gold: #A89968;
+    --gold-tint: #CCBA8C;
+    --light-gold: #D5D2C5;
+    --garnet: #8A1538;
+    --navy: #375060;
+    --dark-grey: #54565B;
+    --light-grey: #928E91;
+    --blue-spruce: #76918B;
+    --white: #FFFFFF;
+    --black: #000000;
+    --off-white: #F7F6F3;
+    --sand: #EDEBE5;
+    --sans: 'Inter', Arial, sans-serif;
+  }
+
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+  html { overflow-x: hidden; }
+  body {
+    font-family: var(--sans);
+    background: var(--off-white);
+    color: var(--dark-grey);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .tl-outer { position: relative; }
+  .tl-sticky {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    width: 100%;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .tl-viewport {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+  }
+  .tl-track {
+    display: flex;
+    height: 100%;
+    will-change: transform;
+  }
+  .tl-panel {
+    flex: 0 0 100vw;
+    width: 100vw;
+    height: 100%;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .tl-progress {
+    position: fixed;
+    top: 0; left: 0;
+    height: 3px;
+    background: var(--crimson);
+    z-index: 200;
+    width: 0%;
+    pointer-events: none;
+  }
+
+  .scrubber {
+    flex: 0 0 auto;
+    height: 110px;
+    background: var(--white);
+    border-top: 1px solid var(--light-gold);
+    position: relative;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 0 clamp(2rem, 4vw, 4rem);
+    cursor: pointer;
+    user-select: none;
+  }
+  .scrub-eras {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 100%;
+    display: flex;
+    pointer-events: none;
+  }
+  .scrub-era {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 10px;
+  }
+  .scrub-era-label {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--light-grey);
+    white-space: nowrap;
+    opacity: 0.7;
+  }
+  .scrub-era.active .scrub-era-label {
+    color: var(--crimson);
+    opacity: 1;
+  }
+  .scrub-track {
+    position: relative;
+    height: 3px;
+    background: var(--light-gold);
+    margin-bottom: 30px;
+    border-radius: 2px;
+  }
+  .scrub-fill {
+    position: absolute;
+    top: 0; left: 0;
+    height: 100%;
+    background: var(--crimson);
+    border-radius: 2px;
+    transition: width 0.15s ease;
+  }
+  .scrub-dot {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--light-gold);
+    border: 2px solid var(--white);
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    z-index: 2;
+  }
+  .scrub-dot:hover {
+    transform: translate(-50%, -50%) scale(1.5);
+    background: var(--gold);
+  }
+  .scrub-dot.passed {
+    background: var(--crimson);
+    border-color: var(--white);
+  }
+  .scrub-dot.current {
+    background: var(--crimson);
+    border-color: var(--white);
+    width: 14px; height: 14px;
+    box-shadow: 0 0 0 4px rgba(186,12,47,0.15);
+    transform: translate(-50%, -50%) scale(1);
+    z-index: 3;
+  }
+  .scrub-decade {
+    position: absolute;
+    top: 12px;
+    transform: translateX(-50%);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--light-grey);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .scrub-decade.is-active {
+    color: var(--crimson);
+    font-weight: 800;
+  }
+  .scrub-tooltip {
+    position: absolute;
+    bottom: 18px;
+    transform: translateX(-50%);
+    background: var(--black);
+    color: var(--white);
+    font-size: 0.6rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    padding: 0.3rem 0.65rem;
+    border-radius: 4px;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.25s, left 0.2s ease;
+    z-index: 10;
+  }
+  .scrub-tooltip::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 4px solid transparent;
+    border-top-color: var(--black);
+  }
+  .scrub-tooltip.visible { opacity: 1; }
+
+  .p-hero {
+    background: var(--crimson);
+    flex-direction: column;
+    text-align: center;
+    padding: 3rem;
+    color: var(--white);
+  }
+  .p-hero .h-year {
+    font-size: 16vw;
+    font-weight: 900;
+    line-height: 0.85;
+    letter-spacing: -0.04em;
+    color: var(--white);
+  }
+  .p-hero .h-line {
+    width: 60px; height: 2px;
+    background: var(--gold);
+    margin: 1.2rem auto;
+  }
+  .p-hero .h-label {
+    font-size: 1vw;
+    font-weight: 700;
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.6);
+  }
+  .p-hero .h-title {
+    font-size: 3.5vw;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-top: 0.3rem;
+  }
+  .p-hero .h-cue {
+    position: absolute;
+    bottom: 50px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.6rem;
+    font-weight: 600;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.8);
+  }
+  .p-hero .h-cue::after {
+    content: '';
+    display: block;
+    width: 24px; height: 2px;
+    background: var(--gold);
+    margin: 0.5rem auto 0;
+    animation: cuePulse 2s ease-in-out infinite;
+  }
+  @keyframes cuePulse {
+    0%,100% { opacity: 0.3; }
+    50% { opacity: 1; }
+  }
+
+
+  .p-stat {
+    flex-direction: column;
+    text-align: center;
+    padding: 3rem;
+  }
+
+  .p-stat .s-title {
+  font-size: 0.9vw;
+  font-weight: 700;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 0.75rem;
+}
+
+  .p-stat.bg-white { background: var(--white); }
+  .p-stat.bg-sand { background: var(--sand); }
+  .p-stat.bg-crimson { background: var(--crimson); color: var(--white); }
+  .p-stat .s-num {
+    font-size: 20vw;
+    font-weight: 900;
+    line-height: 0.85;
+    letter-spacing: -0.04em;
+  }
+  .p-stat .s-num.c-crimson { color: var(--crimson); }
+  .p-stat .s-num.c-white { color: var(--white); }
+  .p-stat .s-num.c-gold { color: var(--gold); }
+  .p-stat .s-label {
+    font-size: 1.3vw;
+    font-weight: 400;
+    letter-spacing: 0.05em;
+    color: var(--dark-grey);
+    max-width: 750px;
+    margin-top: 0.5rem;
+    line-height: 1.5;
+  }
+  .p-stat.bg-crimson .s-label { color: rgba(255,255,255,0.6); }
+
+  .p-era {
+    flex-direction: column;
+    text-align: center;
+    padding: 3rem;
+  }
+  .p-era .e-ghost {
+    position: absolute;
+    font-size: 40vw;
+    font-weight: 900;
+    line-height: 0.8;
+    color: transparent;
+    -webkit-text-stroke: 1.5px var(--light-gold);
+    pointer-events: none;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .p-era .e-tag {
+    font-size: 0.8vw;
+    font-weight: 700;
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+    color: var(--crimson);
+    position: relative; z-index: 2;
+  }
+  .p-era .e-name {
+    font-size: 5.5vw;
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    color: var(--black);
+    margin-top: 0.5rem;
+    position: relative; z-index: 2;
+  }
+  .p-era .e-range {
+    font-size: 1.3vw;
+    font-weight: 400;
+    color: var(--light-grey);
+    letter-spacing: 0.1em;
+    margin-top: 0.5rem;
+    position: relative; z-index: 2;
+  }
+  .p-era .e-rule {
+    width: 40px; height: 3px;
+    background: var(--crimson);
+    border-radius: 2px;
+    margin: 1rem auto 0;
+    position: relative; z-index: 2;
+  }
+
+  .p-story { padding: 0; }
+  .p-story .st-content {
+    display: block;
+    height: 100%;
+    width: 100%;
+    padding: 3rem clamp(3rem, 7vw, 7rem);
+  }
+  .p-story .st-year {
+    display: block;
+    margin: 0 0 0.45rem;
+    font-size: 2.5vw;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--light-grey);
+  }
+  .p-story .st-year.c-crimson,
+  .p-story .st-year.c-gold,
+  .p-story .st-year.c-navy,
+  .p-story .st-year.c-spruce,
+  .p-story .st-year.c-garnet,
+  .p-story .st-year.c-lightgold {
+    color: rgba(255,255,255,0.82);
+  }
+  .p-story .st-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(1.75rem, 3vw, 3rem);
+    width: min(100%, 1120px);
+    min-height: 100%;
+    min-width: 0;
+    margin: 0 auto;
+  }
+  .p-story .st-right {
+    min-width: 0;
+    max-width: 42rem;
+  }
+  .p-story .st-headline {
+    font-size: 3.2vw;
+    font-weight: 800;
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+    color: var(--white);
+    text-transform: uppercase;
+    text-shadow: 0 1px 0 rgba(0,0,0,0.15);
+  }
+  .p-story .st-rule {
+    width: 30px; height: 2px;
+    border-radius: 2px;
+    margin: 0.9rem 0 0.85rem;
+    background: rgba(255,255,255,0.75);
+  }
+  .p-story .st-text {
+    font-size: 1.1vw;
+    font-weight: 400;
+    line-height: 1.45;
+    color: rgba(255,255,255,0.92);
+    max-width: 38ch;
+  }
+  .p-story.bg-white,
+  .p-story.bg-sand,
+  .p-story.bg-off {
+    background: #303033;
+  }
+
+  .p-story.bg-crimson{
+    background:var(--crimson);
+  }
+  .p-story .st-media,
+  .p-split .sp-media {
+    margin: 0;
+    border-radius: 14px;
+    overflow: hidden;
+    background: linear-gradient(135deg, var(--light-gold), var(--sand));
+    box-shadow: 0 18px 50px rgba(0,0,0,0.08);
+    aspect-ratio: 4 / 3;
+    width: 100%;
+    min-width: 0;
+  }
+  .p-story .st-media img,
+  .p-split .sp-media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center center;
+  }
+
+  .p-split { padding: 0; }
+  .p-split .sp-inner {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+    height: 100%;
+  }
+  .p-split .sp-main {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: clamp(2rem, 5vw, 5rem);
+    background: var(--white);
+  }
+  .p-split .sp-feature {
+    display: grid;
+    align-items: center;
+  }
+  .p-split .sp-copy { min-width: 0; }
+  .p-split .sp-cards {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: clamp(2rem, 3.5vw, 3.5rem);
+    gap: 0.8rem;
+    background: var(--off-white);
+    border-left: 1px solid var(--light-gold);
+  }
+  .p-split .sp-year {
+    font-size: 4.8vw;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--crimson);
+  }
+  .p-split .sp-title {
+    font-size: 2.5vw;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--black);
+    line-height: 1.15;
+    margin-top: 0.2rem;
+  }
+  .p-split .sp-rule {
+    width: 30px; height: 3px;
+    background: var(--crimson);
+    border-radius: 2px;
+    margin: 0.6rem 0;
+  }
+  .p-split .sp-text {
+    font-size: 1.1vw;
+    font-weight: 400;
+    line-height: 1.7;
+    color: var(--dark-grey);
+    max-width: 800px;
+  }
+
+  .mc {
+    background: var(--white);
+    border: 1px solid var(--light-gold);
+    border-radius: 10px;
+    padding: 1rem 1.2rem;
+    transition: transform 0.3s, box-shadow 0.3s;
+    text-decoration: none;
+    color: inherit;
+    display: block;
+    cursor: pointer;
+  }
+
+  .mc:hover,
+  .mc:focus {
+    text-decoration: none;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+  }
+
+
+  .mc-yr {
+    font-size: 1.3rem;
+    font-weight: 900;
+    color: var(--crimson);
+    letter-spacing: -0.02em;
+  }
+  .mc-t {
+    font-size: 1.2vw;
+    font-weight: 700;
+    color: var(--black);
+    margin-top: 0.1rem;
+  }
+  .mc-p {
+    font-size: 1vw;
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--light-grey);
+    margin-top: 0.25rem;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    max-height: 1.6em;
+    overflow: hidden;
+    transition: max-height 0.35s ease;
+  }
+
+  .mc.is-open .mc-p {
+    -webkit-line-clamp: unset;
+    max-height: 20rem;
+    max-height: 20rem;
+}
+
+
+  .p-quote {
+    flex-direction: column;
+    text-align: center;
+    padding: 4rem;
+    background: var(--crimson);
+    color: var(--white);
+  }
+  .p-quote .q-mark {
+    font-size: 6rem;
+    font-weight: 900;
+    line-height: 0.5;
+    color: rgba(255,255,255,0.15);
+    margin-bottom: 1rem;
+  }
+  .p-quote .q-text {
+    font-size: 3vw;
+    font-weight: 700;
+    line-height: 1.35;
+    max-width: 600px;
+    letter-spacing: -0.01em;
+  }
+  .p-quote .q-attr {
+    font-size: 0.8vw;
+    font-weight: 700;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--gold-tint);
+    margin-top: 1.5rem;
+  }
+
+  .p-grid {
+    padding: 3rem;
+    background: var(--white);
+  }
+  .p-grid .g-inner {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1rem;
+    max-width: 600px;
+  }
+  .g-card {
+    text-align: center;
+    padding: 1.8rem 1rem;
+    border: 1px solid var(--light-gold);
+    border-radius: 10px;
+    background: var(--off-white);
+    transition: transform 0.3s, box-shadow 0.3s;
+  }
+  .g-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 24px rgba(0,0,0,0.06);
+  }
+  .g-card .gv {
+    font-size: 3.8vw;
+    font-weight: 900;
+    color: var(--crimson);
+    letter-spacing: -0.03em;
+  }
+  .g-card .gl {
+    font-size: 0.8vw;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-top: 0.3rem;
+  }
+
+  .p-ticker {
+    flex: 0 0 45vw;
+    width: 45vw;
+    background: var(--crimson);
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+  }
+  .tk-rail {
+    display: flex;
+    animation: tkScroll 18s linear infinite;
+    white-space: nowrap;
+  }
+  .tk-rail span {
+    font-size: 4vw;
+    font-weight: 900;
+    color: rgba(255,255,255,0.5);
+    padding: 0 2rem;
+    flex-shrink: 0;
+    letter-spacing: -0.02em;
+  }
+  @keyframes tkScroll {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+
+  .p-finale {
+    flex-direction: column;
+    text-align: center;
+    padding: 3rem;
+    background: var(--crimson);
+    color: var(--white);
+  }
+  .p-finale .f-year {
+    font-size: 14vw;
+    font-weight: 900;
+    line-height: 0.85;
+    letter-spacing: -0.04em;
+  }
+  .p-finale .f-sub {
+    font-size: 0.8rem;
+    font-weight: 400;
+    letter-spacing: 0.15em;
+    color: rgba(255,255,255,0.5);
+    margin-top: 0.75rem;
+  }
+  .p-finale .f-tag {
+    font-size: 3vw;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-top: 0.3rem;
+  }
+
+  .rv {
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .rv.fl { transform: translateX(-40px); }
+  .rv.fr { transform: translateX(40px); }
+  .rv.fs { transform: scale(0.9); }
+  .rv.vis { opacity: 1; transform: translate(0) scale(1); }
+  .rv.d1 { transition-delay: 0.1s; }
+  .rv.d2 { transition-delay: 0.2s; }
+  .rv.d3 { transition-delay: 0.3s; }
+  .rv.d4 { transition-delay: 0.4s; }
+
+@media (max-width: 768px) {
+    .tl-track {
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .tl-sticky {
+      touch-action: pan-y;
+    }
+    .p-split .sp-inner { grid-template-columns: 1fr; }
+    .p-split .sp-cards { border-left: none; border-top: 1px solid var(--light-gold); }
+    .p-story .st-content {
+      padding: 2.25rem 1.5rem;
+    }
+    .p-story .st-body,
+    .p-split .sp-feature {
+      grid-template-columns: 1fr;
+      width: 100%;
+    }
+    .p-story .st-right,
+    .p-split .sp-copy {
+      max-width: none;
+    }
+    .p-story .st-headline {
+      font-size: 8vw;
+    }
+    .p-story .st-text {
+      max-width: none;
+      font-size:1.4rem;
+    }
+
+    .p-split .sp-text{
+      font-size: 1.4rem;
+    }
+
+    .p-split .sp-title{
+      font-size: 2rem;
+    }
+
+    .p-story .st-media,
+    .p-split .sp-media {
+      aspect-ratio: 16 / 10;
+      width: 100%;
+    }
+
+    .mc-t{
+      font-size:1.6rem;
+    }
+
+    .mc-p{
+      font-size:1.2rem;
+    }
+
+    .p-era .e-name{
+      font-size:3rem;
+    }
+
+    .p-era .e-range{
+      font-size:1.8rem;
+    }
+
+    .p-era .e-tag{
+      font-size:1.2rem;
+    }
+
+    .p-stat .s-label{
+      font-size:1.4rem;
+    }
+
+    .p-quote .q-text{
+      font-size:2rem;
+    }
+
+    .p-quote .q-attr{
+      font-size:1.2rem;
+    }
+
+    .p-finale .f-year{
+      font-size:6rem;
+    }
+
+    .p-finale .f-sub{
+      font-size:1rem;
+    }
+
+    .p-finale .f-tag{
+      font-size:1.6rem;
+    }
+
+    .p-stat .s-title {
+    font-size: 0.8rem;
+    letter-spacing: 0.2em;
+  }
+
+
+
+    .scrubber { height: 90px; padding: 0 1.5rem; }
+    .scrub-era-label { font-size: 0.45rem; }
+    .scrub-decade { font-size: 0.55rem; }
+    .scrub-tooltip { bottom: 16px; max-width: calc(100vw - 3rem); overflow: hidden; text-overflow: ellipsis; }
+  }
+</style>
+</head>
+<body>
+
+<div class="tl-progress" id="tlProg"></div>
+
+<div class="du-timeline-embed">
+
+<div class="tl-outer" id="tlOuter">
+<div class="tl-sticky" id="tlSticky">
+  <div class="tl-viewport">
+    <div class="tl-track" id="tlTrack">
+
+      <section class="tl-panel p-hero" data-year="1864" data-label="Founded">
+        <div class="rv fs" style="display:flex;flex-direction:column;align-items:center;z-index:2">
+          <div class="h-year">1864</div>
+          <div class="h-line"></div>
+          <div class="h-label">University of Denver</div>
+          <div class="h-title">A Living Timeline</div>
+        </div>
+        <div class="h-cue">Scroll to Explore</div>
+      </section>
+
+      <section class="tl-panel p-stat bg-white" data-year="1864" data-label="">
+        <div class="rv fs s-num c-crimson" data-count="160">160</div>
+        <div class="rv d2 s-label">Years of exploration, innovation &amp; purpose</div>
+      </section>
+
+      <section class="tl-panel p-era" style="background:var(--white)" data-year="1864" data-label="Era 1">
+        <div class="e-ghost">01</div>
+        <div class="rv e-tag">Era One</div>
+        <div class="rv d1 e-name">Founding &amp;<br>Frontier Years</div>
+        <div class="rv d2 e-range">1864 – 1899</div>
+        <div class="rv d3 e-rule"></div>
+      </section>
+
+      <section class="tl-panel p-story bg-white" data-year="1864" data-label="Seminary Founded">
+        <div class="st-content">
+          <div class="rv fl st-year c-lightgold">1864</div>
+          <div class="st-body">
+            <div class="st-right">
+              <h2 class="rv d1 st-headline">Colorado Seminary Founded</h2>
+              <div class="rv d2 st-rule"></div>
+              <p class="rv d3 st-text">On March 5, 1864, Colorado Territorial Governor John Evans chartered the Colorado Seminary in downtown Denver — the first institution of higher learning in the region. The institution was affiliated with the Methodist Episcopal Church and opened its doors just eight years after Denver’s founding as a gold rush settlement.</p>
+            </div>
+            <figure class="rv fr d2 st-media"><img src="https://du.widen.net/content/q3tfwzujff/jpeg/du-JulyAerials-2025-31cc.jpeg?keep=c&amp;crop=yes&amp;color=ffffffff&amp;quality=80&amp;u=wtq5vn" alt="Placeholder image for Colorado Seminary" loading="lazy"></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-story bg-crimson" data-year="1880" data-label="Renamed DU">
+        <div class="st-content">
+          <div class="rv fl st-year c-lightgold">1880</div>
+          <div class="st-body">
+            <div class="st-right">
+              <h2 class="rv d1 st-headline">Renamed the University of Denver</h2>
+              <div class="rv d2 st-rule"></div>
+              <p class="rv d3 st-text">After years of financial hardship during Colorado’s early territorial period, the institution was reorganized and renamed the University of Denver, broadening its mission beyond seminary education.</p>
+            </div>
+            <figure class="rv fr d2 st-media"><img src="https://du.widen.net/content/q3tfwzujff/jpeg/du-JulyAerials-2025-31cc.jpeg?keep=c&amp;crop=yes&amp;color=ffffffff&amp;quality=80&amp;u=wtq5vn" alt="Placeholder image for the renamed University of Denver" loading="lazy"></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-story bg-white" data-year="1884" data-label="University Park">
+        <div class="st-content">
+          <div class="rv fl st-year c-lightgold">1884–1886</div>
+          <div class="st-body">
+            <div class="st-right">
+              <h2 class="rv d1 st-headline">The Move to University Park</h2>
+              <div class="rv d2 st-rule"></div>
+              <p class="rv d3 st-text">Seeking a setting more conducive to learning than frontier Denver, the university accepted a donation of 80 acres from Rufus “Potato” Clark, a farmer who had made his fortune selling vegetables to miners. Clark’s conditions: the university would erect its main building promptly, plat a community of tree-lined streets, and prohibit alcohol in the surrounding area. The neighborhood, dedicated on Arbor Day 1886 as “University Park Colony,” grew up around the campus. An additional 320 acres was purchased for $75 an acre, bringing DU’s total holdings to 400 acres.</p>
+            </div>
+            <figure class="rv fr d2 st-media"><img src="https://du.widen.net/content/q3tfwzujff/jpeg/du-JulyAerials-2025-31cc.jpeg?keep=c&amp;crop=yes&amp;color=ffffffff&amp;quality=80&amp;u=wtq5vn" alt="Placeholder image for Colorado Seminary" loading="lazy"></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-split" data-year="1885" data-label="Crimson & Gold">
+        <div class="sp-inner">
+          <div class="sp-main">
+            <div class="sp-feature">
+              <div class="sp-copy">
+                <div class="rv sp-year">1885</div>
+                <div class="rv d1 sp-title">Crimson and Gold Adopted</div>
+                <div class="rv d2 sp-rule"></div>
+                <div class="rv d3 sp-text">The university established its official colors as “alizarin crimson” and “lemon yellow” — later formalized as crimson and gold in 1947. Crimson honored Colorado, Spanish for “red earth”; gold symbolized the precious metal that drew settlers to the territory. </div>
+              </div>
+            </div>
+          </div>
+          <div class="sp-cards">
+            <div class="rv fr mc"><div class="mc-yr">1882</div><div class="mc-t">First Student Newspaper Published</div><div class="mc-p">The Weekly Peanut — all four issues handwritten — became DU’s first student publication. It was followed by The Hesperus and then The Bulletin, which was renamed The Denver University Clarion in 1899 and continues to publish today. </div></div>
+            <div class="rv fr d2 mc"><div class="mc-yr">1886</div><div class="mc-t">First Female Graduate</div><div class="mc-p">The University of Denver awarded a degree to its first female graduate, establishing an early precedent for access and inclusion in higher education. </div></div>
+            <div class="rv fr d4 mc"><div class="mc-yr">1889</div><div class="mc-t">Interfraternity Council Founded</div><div class="mc-p">DU established one of the oldest fraternity systems in the Rocky Mountain Region. Greek life continues today with approximately 20 fraternities and sororities and 19–22% of undergraduate participation. </div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-story bg-white" data-year="1890" data-label="University Hall">
+        <div class="st-content">
+          <div class="rv fl st-year c-lightgold">1890</div>
+          <div class="st-body">
+            <div class="st-right">
+              <h2 class="rv d1 st-headline">University Hall Opens</h2>
+              <div class="rv d2 st-rule"></div>
+              <p class="rv d3 st-text">The university broke ground on its flagship building, University Hall, constructed of lava stone quarried near Castle Rock in the Richardsonian Romanesque style. The four-story structure housed the chancellor’s office, chapel, library, chemistry lab, gymnasium, and student organizations — the entire university under one roof.</p>
+            </div>
+            <figure class="rv fr d2 st-media"><img src="https://du.widen.net/content/q3tfwzujff/jpeg/du-JulyAerials-2025-31cc.jpeg?keep=c&amp;crop=yes&amp;color=ffffffff&amp;quality=80&amp;u=wtq5vn" alt="Placeholder image for University Hall" loading="lazy"></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-story bg-off" data-year="1894" data-label="Observatory">
+        <div class="st-content">
+          <div class="rv fl st-year c-lightgold">1894</div>
+          <div class="st-body">
+            <div class="st-right">
+              <h2 class="rv d1 st-headline">Chamberlin Observatory</h2>
+              <div class="rv d2 st-rule"></div>
+              <p class="rv d3 st-text">The Chamberlin Observatory opened with a 20-inch refracting telescope — one so large it predates electric power. Added to the National Register of Historic Places in 1980, the observatory remains fully operational and open to the public today, making it one of the oldest active observatories in the American West.</p>
+            </div>
+            <figure class="rv fr d2 st-media"><img src="https://du.widen.net/content/q3tfwzujff/jpeg/du-JulyAerials-2025-31cc.jpeg?keep=c&amp;crop=yes&amp;color=ffffffff&amp;quality=80&amp;u=wtq5vn" alt="Placeholder image for Chamberlin Observatory" loading="lazy"></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-story bg-sand" data-year="1899" data-label="Buchtel">
+        <div class="st-content">
+          <div class="rv fl st-year c-lightgold">1899</div>
+          <div class="st-body">
+            <div class="st-right">
+              <h2 class="rv d1 st-headline">Chancellor Buchtel Takes the Helm</h2>
+              <div class="rv d2 st-rule"></div>
+              <p class="rv d3 st-text">Henry Augustus Buchtel became DU’s third chancellor, inheriting an institution on the verge of bankruptcy with $175,000 in debt. Within three years, Buchtel raised $243,000 and more than doubled enrollment to 1,116 students, saving the university from financial collapse.</p>
+            </div>
+            <figure class="rv fr d2 st-media"><img src="https://du.widen.net/content/q3tfwzujff/jpeg/du-JulyAerials-2025-31cc.jpeg?keep=c&amp;crop=yes&amp;color=ffffffff&amp;quality=80&amp;u=wtq5vn" alt="Placeholder image for Chancellor Buchtel" loading="lazy"></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-ticker" data-year="1899" data-label="">
+        <div class="tk-rail"><span>Pioneers</span><span>Crimson &amp; Gold</span><span>The DU Rose</span><span>May Days</span><span>Pioneers</span><span>Crimson &amp; Gold</span><span>The DU Rose</span><span>May Days</span><span>Pioneers</span><span>Crimson &amp; Gold</span><span>The DU Rose</span><span>May Days</span></div>
+      </section>
+
+      <section class="tl-panel p-era" style="background:var(--sand)" data-year="1900" data-label="Era 2">
+        <div class="e-ghost">02</div>
+        <div class="rv e-tag">Era Two</div>
+        <div class="rv d1 e-name">Growth &amp;<br>Identity</div>
+        <div class="rv d2 e-range">1900 – 1945</div>
+        <div class="rv d3 e-rule"></div>
+      </section>
+
+      <section class="tl-panel p-split" data-year="1892" data-label="College of Law">
+        <div class="sp-inner">
+          <div class="sp-main">
+            <div class="sp-feature">
+              <div class="sp-copy">
+                <div class="rv sp-year">1892</div>
+                <div class="rv d1 sp-title">College of Law Founded</div>
+                <div class="rv d2 sp-rule"></div>
+                <div class="rv d3 sp-text">DU established its College of Law, one of the earliest law schools in America. In 1904, it created the nation’s first clinical program through its Legal Aid Dispensary — a pioneering model for legal education that would be replicated across the country.</div>
+              </div>
+            </div>
+          </div>
+          <div class="sp-cards">
+            <div class="rv fr mc"><div class="mc-yr">1900</div><div class="mc-t">First African American Graduate</div><div class="mc-p">The University of Denver awarded a degree to its first African American graduate, a milestone that preceded many peer institutions across the country.</div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-story bg-white" data-year="1906" data-label="Gov. Buchtel">
+        <div class="st-content">
+          <div class="rv fl st-year c-lightgold">1906–1909</div>
+          <div class="st-body">
+            <div class="st-right">
+              <h2 class="rv d1 st-headline">Buchtel Becomes Governor of Colorado</h2>
+              <div class="rv d2 st-rule"></div>
+              <p class="rv d3 st-text">Chancellor Buchtel was elected Governor of Colorado in 1906 and served through 1909 — while simultaneously continuing as university chancellor. During his combined tenure, he oversaw construction of the Carnegie Library (funded by Andrew Carnegie), Science Hall, the Gymnasium, and the Memorial Chapel (later named Buchtel Chapel).</p>
+            </div>
+            <figure class="rv fr d2 st-media"><img src="https://du.widen.net/content/q3tfwzujff/jpeg/du-JulyAerials-2025-31cc.jpeg?keep=c&amp;crop=yes&amp;color=ffffffff&amp;quality=80&amp;u=wtq5vn" alt="Placeholder image for Governor Buchtel" loading="lazy"></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-story bg-white" data-year="1908" data-label="Daniels College of Business">
+        <div class="st-content">
+          <div class="rv fl st-year c-lightgold">1908</div>
+          <div class="st-body">
+            <div class="st-right">
+              <h2 class="rv d1 st-headline">Daniels College of Business Established</h2>
+              <div class="rv d2 st-rule"></div>
+              <p class="rv d3 st-text">DU founded what would become the Daniels College of Business — the eighth-oldest business school in the country and the most recognized in the Rocky Mountain West. It was later named for cable television pioneer Bill Daniels following a transformational gift.</p>
+            </div>
+            <figure class="rv fr d2 st-media"><img src="https://du.widen.net/content/q3tfwzujff/jpeg/du-JulyAerials-2025-31cc.jpeg?keep=c&amp;crop=yes&amp;color=ffffffff&amp;quality=80&amp;u=wtq5vn" alt="Placeholder image for Governor Buchtel" loading="lazy"></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-story bg-crimson" data-year="1912" data-label="The DU Rose">
+        <div class="st-content">
+          <div class="rv fl st-year c-lightgold">1912</div>
+          <div class="st-body">
+            <div class="st-right">
+              <h2 class="rv d1 st-headline">The DU Rose Is Born</h2>
+              <div class="rv d2 st-rule"></div>
+              <p class="rv d3 st-text">Chancellor Buchtel received an unusual rose bush while visiting Colorado’s Western Slope. The blossoms — red centers with yellow petals — matched the university’s crimson and gold. He gave the bush to botany professor Ira Cutler, who identified it as a unique variety and cultivated it across campus. Named Rosa Denvera, the DU Rose is still grown for university functions today. Cutler also composed “Hail to Denver U,” which once served as the institution’s alma mater.</p>
+            </div>
+            <figure class="rv fr d2 st-media"><img src="https://du.widen.net/content/q3tfwzujff/jpeg/du-JulyAerials-2025-31cc.jpeg?keep=c&amp;crop=yes&amp;color=ffffffff&amp;quality=80&amp;u=wtq5vn" alt="Placeholder image for the DU Rose" loading="lazy"></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-split" data-year="1924" data-label="Lamont School of Music">
+        <div class="sp-inner">
+          <div class="sp-main">
+            <div class="sp-feature">
+              <div class="sp-copy">
+                <div class="rv sp-year">1924</div>
+                <div class="rv d1 sp-title">Lamont School of Music Founded</div>
+                <div class="rv d2 sp-rule"></div>
+                <div class="rv d3 sp-text">Florence Lamont Hinman, a renowned voice teacher from Michigan, founded the Lamont School of Music as a private academy at 1170 Sherman Street in downtown Denver. The school earned state accreditation the following year.</div>
+              </div>
+            </div>
+          </div>
+          <div class="sp-cards">
+            <div class="rv fr mc"><div class="mc-yr">1913</div><div class="mc-t">First May Days Celebration</div><div class="mc-p">The university inaugurated May Days, a spring festival of outdoor activities and entertainment held at the close of the academic year. Now the university’s longest-running tradition, May Days continues annually before finals.</div></div>
+            <div class="rv fr d2 mc"><div class="mc-yr">1925</div><div class="mc-t">“Pioneers” Nickname Adopted</div><div class="mc-p">A student contest formalized the “Pioneers” nickname for DU’s athletic teams, replacing the informal “Fighting Parsons” moniker that had honored the university’s Methodist founders since the 1860s.</div></div>
+            <div class="rv fr d4 mc"><div class="mc-yr">1929</div><div class="mc-t">Margery Reed Hall Opens</div><div class="mc-p">Built in the Collegiate Gothic style, Margery Reed Hall opened as a center for student life, named for the daughter of philanthropist Mary Reed.</div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-story bg-crimson" data-year="1931" data-label="Social Work">
+        <div class="st-content">
+          <div class="rv fl st-year c-lightgold">1931</div>
+          <div class="st-body">
+            <div class="st-right">
+              <h2 class="rv d1 st-headline">Graduate School of Social Work Established</h2>
+              <div class="rv d2 st-rule"></div>
+              <p class="rv d3 st-text">DU founded the first school of social work between the Mississippi River and the West Coast, establishing a tradition of community-engaged scholarship that continues today. It remains the oldest graduate school of social work in the Rocky Mountain Region.</p>
+            </div>
+            <figure class="rv fr d2 st-media"><img src="https://du.widen.net/content/q3tfwzujff/jpeg/du-JulyAerials-2025-31cc.jpeg?keep=c&amp;crop=yes&amp;color=ffffffff&amp;quality=80&amp;u=wtq5vn" alt="Placeholder image for the Graduate School of Social Work" loading="lazy"></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-story bg-white" data-year="1932" data-label="Mary Reed">
+        <div class="st-content">
+          <div class="rv fl st-year c-lightgold">1932</div>
+          <div class="st-body">
+            <div class="st-right">
+              <h2 class="rv d1 st-headline">Mary Reed Building Completed</h2>
+              <div class="rv d2 st-rule"></div>
+              <p class="rv d3 st-text">Mary Reed donated funds for a new library building to replace the Carnegie Library. The resulting structure, designed in the Collegiate Gothic style with a 126-foot central tower, opened in January 1933. It now houses the university’s administrative offices and remains one of the most recognizable buildings on campus.</p>
+            </div>
+            <figure class="rv fr d2 st-media"><img src="https://du.widen.net/content/q3tfwzujff/jpeg/du-JulyAerials-2025-31cc.jpeg?keep=c&amp;crop=yes&amp;color=ffffffff&amp;quality=80&amp;u=wtq5vn" alt="Placeholder image for Mary Reed Building" loading="lazy"></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-story bg-white" data-year="1941" data-label="Lamont Merges">
+        <div class="st-content">
+          <div class="rv fl st-year c-lightgold">1941</div>
+          <div class="st-body">
+            <div class="st-right">
+              <h2 class="rv d1 st-headline">Lamont School of Music Merges with DU</h2>
+              <div class="rv d2 st-rule"></div>
+              <p class="rv d3 st-text">After 17 years as an independent institution, the Lamont School of Music officially merged with the University of Denver, enriching the university’s arts offerings. Founder Florence Lamont Hinman continued to lead the school until her retirement in 1952.</p>
+            </div>
+            <figure class="rv fr d2 st-media"><img src="https://du.widen.net/content/q3tfwzujff/jpeg/du-JulyAerials-2025-31cc.jpeg?keep=c&amp;crop=yes&amp;color=ffffffff&amp;quality=80&amp;u=wtq5vn" alt="Placeholder image for Mary Reed Building" loading="lazy"></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-era" style="background:var(--white)" data-year="1946" data-label="Era 3">
+        <div class="e-ghost">03</div>
+        <div class="rv e-tag">Era Three</div>
+        <div class="rv d1 e-name">Postwar Expansion</div>
+        <div class="rv d2 e-range">1946 – 1979</div>
+        <div class="rv d3 e-rule"></div>
+      </section>
+
+      <section class="tl-panel p-stat bg-sand" data-year="1946" data-label="GI Bill">
+        <div class="rv d1 s-title">Enrollment Surges with the GI Bill</div>
+        <div class="rv fs s-num c-crimson" data-count="5716">5716</div>
+        <div class="rv d2 s-label">Returning World War II veterans transformed the university. Enrollment surged to 5,716 students as GIs took advantage of the Servicemen’s Readjustment Act — reshaping DU from a small private institution into a thriving university.</div>
+      </section>
+
+      <section class="tl-panel p-story bg-white" data-year="1949" data-label="Josef Korbel">
+        <div class="st-content">
+          <div class="rv fl st-year c-lightgold">1949</div>
+          <div class="st-body">
+            <div class="st-right">
+              <h2 class="rv d1 st-headline">Josef Korbel Arrives at DU</h2>
+              <div class="rv d2 st-rule"></div>
+              <p class="rv d3 st-text">Czech diplomat Josef Korbel, forced to flee Czechoslovakia after the 1948 Communist coup, was granted political asylum in the United States and joined the DU faculty to teach international politics. His scholarship and mentorship would profoundly shape American foreign policy through his students — including his daughter, future Secretary of State Madeleine Albright, and his star pupil, future Secretary of State Condoleezza Rice.</p>
+            </div>
+            <figure class="rv fr d2 st-media"><img src="https://du.widen.net/content/q3tfwzujff/jpeg/du-JulyAerials-2025-31cc.jpeg?keep=c&amp;crop=yes&amp;color=ffffffff&amp;quality=80&amp;u=wtq5vn" alt="Placeholder image for Josef Korbel" loading="lazy"></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-quote" data-year="1949" data-label="">
+        <div class="q-mark rv">“</div>
+        <div class="rv d1 q-text">Two Secretaries of State. One DU professor. The Korbel legacy shaped American diplomacy for half a century.</div>
+        <div class="rv d3 q-attr">Josef Korbel School of International Studies</div>
+      </section>
+
+      <section class="tl-panel p-stat bg-white" data-year="1958" data-label="Hockey">
+        <div class="rv fs s-num c-crimson" data-count="10">10</div>
+        <div class="rv d2 s-label">NCAA Hockey Championships — more than any program in history</div>
+      </section>
+
+      <section class="tl-panel p-split" data-year="1958" data-label="Dynasty Begins">
+        <div class="sp-inner">
+          <div class="sp-main">
+            <div class="sp-feature">
+              <div class="sp-copy">
+                <div class="rv sp-year">1958</div>
+                <div class="rv d1 sp-title">First NCAA Hockey Championship</div>
+                <div class="rv d2 sp-rule"></div>
+                <div class="rv d3 sp-text">The Pioneers won their first NCAA Men’s Ice Hockey Championship, launching a dynasty that would become the most decorated program in college hockey history.</div>
+              </div>
+            </div>
+          </div>
+          <div class="sp-cards">
+            <div class="rv fr mc"><div class="mc-yr">1960–1961</div><div class="mc-t">Back-to-Back Hockey Championships</div><div class="mc-p">DU won its second and third national titles. The 1960–61 team is widely regarded as one of the greatest in NCAA hockey history, scoring 242 goals in 32 games — an average of 7.5 per game — with a scoring differential of +5.72 per game that remains an NCAA record. </div></div></button>
+            <div class="rv fr d2 mc"><div class="mc-yr">1968-1969</div><div class="mc-t">Fourth and Fifth Hockey Championships</div><div class="mc-p">The Pioneers captured two more national titles, cementing their status as the dominant program of the era. </div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-story bg-white" data-year="1964" data-label="Centennial Year & Korbel">
+        <div class="st-content">
+          <div class="rv fl st-year c-lightgold">1964</div>
+          <div class="st-body">
+            <div class="st-right">
+              <h2 class="rv d1 st-headline">Centennial Year & Korbel School Founded</h2>
+              <div class="rv d2 st-rule"></div>
+              <p class="rv d3 st-text">In its centennial year, DU established the Graduate School of International Studies (now the Josef Korbel School of International Studies), with Korbel as its founding dean. Cherrington Hall opened in 1965 to house the new school.</p>
+            </div>
+            <figure class="rv fr d2 st-media"><img src="https://du.widen.net/content/q3tfwzujff/jpeg/du-JulyAerials-2025-31cc.jpeg?keep=c&amp;crop=yes&amp;color=ffffffff&amp;quality=80&amp;u=wtq5vn" alt="Placeholder image for Woodstock West" loading="lazy"></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-story bg-white" data-year="1967" data-label="MLK Visits">
+        <div class="st-content">
+          <div class="rv fl st-year c-lightgold">1964 & 1967</div>
+          <div class="st-body">
+            <div class="st-right">
+              <h2 class="rv d1 st-headline">Martin Luther King Jr. Visits Campus</h2>
+              <div class="rv d2 st-rule"></div>
+              <p class="rv d3 st-text">Dr. Martin Luther King Jr. spoke at DU twice. In 1964, he addressed a crowd of 600 in the Student Union Building. He returned on May 18, 1967, filling the 5,000-seat DU Fieldhouse (which stood where the Ritchie Center stands today). The 1960s saw the DU campus become a center of regional activism and protest.</p>
+            </div>
+            <figure class="rv fr d2 st-media"><img src="https://du.widen.net/content/q3tfwzujff/jpeg/du-JulyAerials-2025-31cc.jpeg?keep=c&amp;crop=yes&amp;color=ffffffff&amp;quality=80&amp;u=wtq5vn" alt="Placeholder image for Woodstock West" loading="lazy"></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-story bg-sand" data-year="1970" data-label="Woodstock West">
+        <div class="st-content">
+          <div class="rv fl st-year c-lightgold">1970</div>
+          <div class="st-body">
+            <div class="st-right">
+              <h2 class="rv d1 st-headline">Woodstock West</h2>
+              <div class="rv d2 st-rule"></div>
+              <p class="rv d3 st-text">In May 1970, days after the Kent State shootings and President Nixon’s expansion of the Vietnam War into Cambodia, as many as 2,000 DU students constructed a commune of tents and shanties on the campus lawn — dubbing it “Woodstock West Peace and Freedom University.” For five days, students lived communally, held alternative classes, and demanded courses on Southeast Asia, a dedicated student space, and the removal of ROTC from campus. The Colorado National Guard ultimately dismantled the encampment on May 13. </p>
+            </div>
+            <figure class="rv fr d2 st-media"><img src="https://du.widen.net/content/q3tfwzujff/jpeg/du-JulyAerials-2025-31cc.jpeg?keep=c&amp;crop=yes&amp;color=ffffffff&amp;quality=80&amp;u=wtq5vn" alt="Placeholder image for Woodstock West" loading="lazy"></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-era" style="background:var(--sand)" data-year="1984" data-label="Era 4">
+        <div class="e-ghost">04</div>
+        <div class="rv e-tag">Era Four</div>
+        <div class="rv d1 e-name">Reinvention &amp;<br>Renaissance</div>
+        <div class="rv d2 e-range">1980 – 2005</div>
+        <div class="rv d3 e-rule"></div>
+      </section>
+
+      <section class="tl-panel p-story bg-white" data-year="1989" data-label="Chancellor Ritchie">
+        <div class="st-content">
+          <div class="rv fl st-year c-lightgold">1989</div>
+          <div class="st-body">
+            <div class="st-right">
+              <h2 class="rv d1 st-headline">Daniel Ritchie Becomes Chancellor</h2>
+              <div class="rv d2 st-rule"></div>
+              <p class="rv d3 st-text">Daniel L. Ritchie, a cable television executive and DU board chair, became the university’s 16th chancellor — serving without pay. Over his 16-year tenure, Ritchie donated more than $50 million from his Grand River Ranch and led a $274 million fundraising campaign, funding an unprecedented campus transformation that built or renovated more than 40 buildings. He passed away on January 31, 2025, at age 93, remembered as the most transformative figure in DU’s modern history. </p>
+            </div>
+            <figure class="rv fr d2 st-media"><img src="https://du.widen.net/content/q3tfwzujff/jpeg/du-JulyAerials-2025-31cc.jpeg?keep=c&amp;crop=yes&amp;color=ffffffff&amp;quality=80&amp;u=wtq5vn" alt="Placeholder image for Daniel Ritchie" loading="lazy"></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-stat bg-crimson" data-year="1989" data-label="">
+        <div class="rv fs s-num c-white">$1B+</div>
+        <div class="rv d2 s-label">In campus construction under Chancellor Ritchie</div>
+      </section>
+
+       <section class="tl-panel p-split" data-year="1997" data-label="Olin Hall">
+        <div class="sp-inner">
+          <div class="sp-main">
+            <div class="sp-feature">
+              <div class="sp-copy">
+                <div class="rv sp-year">1997</div>
+                <div class="rv d1 sp-title">Olin Hall Opens; Campus Rebuilding Begins</div>
+                <div class="rv d2 sp-rule"></div>
+                <div class="rv d3 sp-text">The opening of Olin Hall marked the start of Chancellor Ritchie’s transformative building campaign, which would add more than a dozen major facilities to campus. </div>
+              </div>
+            </div>
+          </div>
+          <div class="sp-cards">
+            <div class="rv fr mc"><div class="mc-yr">2001</div><div class="mc-t">First Diversity Summit</div><div class="mc-p">Students organized DU’s inaugural Diversity Summit with 25 participants. The event has since grown to attract more than 1,000 students, faculty, and community members annually.</div></div>
+            <div class="rv fr d2 mc"><div class="mc-yr">2002</div><div class="mc-t">Newman Center for the Performing Arts Opens</div><div class="mc-p">The $70 million Robert and Judi Newman Center for the Performing Arts opened as a 182,000-square-foot multidisciplinary arts venue, elevating the cultural life of both the campus and the greater Denver metro area.</div></div>
+            <div class="rv fr d4 mc"><div class="mc-yr">2003</div><div class="mc-t">Sturm College of Law Building Opens</div><div class="mc-p">A new $63.5 million facility for the College of Law opened, funded in part by a $20 million gift from Donald and Susan Sturm. The building — and the renamed Sturm College of Law — gave DU’s legal education program a state-of-the-art home.</div></div>
+          </div>
+        </div>
+      </section>
+
+     <!--
+      <section class="tl-panel p-grid" data-year="1991" data-label="Milestones">
+        <div class="g-inner">
+          <div class="rv g-card"><div class="gv">1984</div><div class="gl">Core Curriculum</div></div>
+          <div class="rv d1 g-card"><div class="gv">1991</div><div class="gl">Bridge Project</div></div>
+          <div class="rv d2 g-card"><div class="gv">2001</div><div class="gl">Diversity Summit</div></div>
+          <div class="rv d3 g-card"><div class="gv">2004</div><div class="gl">Global Scholars</div></div>
+        </div>
+      </section>
+      -->
+      <section class="tl-panel p-story bg-white" data-year="2004" data-label="Cherrington">
+        <div class="st-content">
+          <div class="rv fl st-year c-lightgold">2004</div>
+          <div class="st-body">
+            <div class="st-right">
+              <h2 class="rv d1 st-headline">Cherrington Global Scholars Program Launches</h2>
+              <div class="rv d2 st-rule"></div>
+              <p class="rv d3 st-text">DU introduced the Cherrington Global Scholars initiative, covering round-trip international airfare and visa fees for eligible undergraduates studying abroad. The program helped DU rank third nationally in study abroad participation, with more than 77% of students studying in countries across the globe.</p>
+            </div>
+            <figure class="rv fr d2 st-media"><img src="https://du.widen.net/content/q3tfwzujff/jpeg/du-JulyAerials-2025-31cc.jpeg?keep=c&amp;crop=yes&amp;color=ffffffff&amp;quality=80&amp;u=wtq5vn" alt="Placeholder image for Daniel Ritchie" loading="lazy"></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-quote" data-year="2004" data-label="">
+        <div class="q-mark rv">“</div>
+        <div class="rv d1 q-text">After a 35-year championship drought, the Pioneers won back-to-back NCAA hockey titles in 2004 and 2005, reigniting the program’s dynasty.</div>
+        <div class="rv d3 q-attr">Hockey Returns to Glory</div>
+      </section>
+
+      <section class="tl-panel p-story bg-white" data-year="2005" data-label="Ritchie Center">
+        <div class="st-content">
+          <div class="rv fl st-year c-lightgold">2005</div>
+          <div class="st-body">
+            <div class="st-right">
+              <h2 class="rv d1 st-headline">Ritchie Center for Sports & Wellness Completed</h2>
+              <div class="rv d2 st-rule"></div>
+              <p class="rv d3 st-text">The Daniel L. Ritchie Center for Sports & Wellness opened, anchored by the 6,000-seat Magness Arena. The complex became the flagship home for DU Athletics and a symbol of the campus renaissance. </p>
+            </div>
+            <figure class="rv fr d2 st-media"><img src="https://du.widen.net/content/q3tfwzujff/jpeg/du-JulyAerials-2025-31cc.jpeg?keep=c&amp;crop=yes&amp;color=ffffffff&amp;quality=80&amp;u=wtq5vn" alt="Placeholder image for Daniel Ritchie" loading="lazy"></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-era" style="background:var(--white)" data-year="2005" data-label="Era 5">
+        <div class="e-ghost">05</div>
+        <div class="rv e-tag">Era Five</div>
+        <div class="rv d1 e-name">A Global<br>Research University</div>
+        <div class="rv d2 e-range">2005 – Present</div>
+        <div class="rv d3 e-rule"></div>
+      </section>
+
+      <section class="tl-panel p-split" data-year="2012" data-label="Presidential Debate">
+        <div class="sp-inner">
+          <div class="sp-main">
+            <div class="sp-feature">
+              <div class="sp-copy">
+                <div class="rv sp-year">2012</div>
+                <div class="rv d1 sp-title">DU Hosts the First Presidential Debate</div>
+                <div class="rv d2 sp-rule"></div>
+                <div class="rv d3 sp-text">On October 3, 2012, DU hosted the first presidential debate of the general election between President Barack Obama and Governor Mitt Romney at Magness Arena — the only time a private university in Colorado has hosted a presidential debate, bringing global attention to campus.</div>
+              </div>
+            </div>
+          </div>
+          <div class="sp-cards">
+            <div class="rv fr mc"><div class="mc-yr">2005</div><div class="mc-t">Robert Coombe Becomes 17th Chancellor</div><div class="mc-p">A lifelong DU educator who had served as professor, faculty chair, dean, vice provost, and provost, Robert Coombe took the helm and focused on attracting top faculty, reducing student-to-faculty ratios, and deepening DU’s academic profile.</div></div>
+            <div class="rv fr d2 mc"><div class="mc-yr">2008</div><div class="mc-t">Korbel School Renamed</div><div class="mc-p">The Graduate School of International Studies was renamed the Josef Korbel School of International Studies on May 28, 2008, honoring its founder. The school is consistently ranked among the top programs globally for international relations.</div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-story bg-sand" data-year="2014" data-label="Rebacca Chopp">
+        <div class="st-content">
+          <div class="rv fl st-year c-lightgold">2014</div>
+          <div class="st-body">
+            <div class="st-right">
+              <h2 class="rv d1 st-headline">Rebecca Chopp Inaugurated as 18th Chancellor</h2>
+              <div class="rv d2 st-rule"></div>
+              <p class="rv d3 st-text">Rebecca Chopp became DU’s first female chancellor, launching the DU IMPACT 2025 strategic plan. Under her leadership, faculty research expenditures increased by nearly 80%. In November 2014, DU also published the John Evans Study Committee Report — an independent, faculty-led examination of founder John Evans’ role in the Sand Creek Massacre of 1864. (See: Acknowledging Our Full History)</p>
+            </div>
+            <figure class="rv fr d2 st-media"><img src="https://du.widen.net/content/q3tfwzujff/jpeg/du-JulyAerials-2025-31cc.jpeg?keep=c&amp;crop=yes&amp;color=ffffffff&amp;quality=80&amp;u=wtq5vn" alt="Placeholder image for the 2012 presidential debate at DU" loading="lazy"></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-split" data-year="2019" data-label="Jeremy Haefner">
+        <div class="sp-inner">
+          <div class="sp-main">
+            <div class="sp-feature">
+              <div class="sp-copy">
+                <div class="rv sp-year">2019</div>
+                <div class="rv d1 sp-title">Jeremy Haefner Becomes 19th Chancellor</div>
+                <div class="rv d2 sp-rule"></div>
+                <div class="rv d3 sp-text">Named by the Board of Trustees in 2019, Chancellor Jeremy Haefner brought a focus on the 4D Experience — an educational framework integrating intellectual growth, character exploration, well-being, and purposeful careers.</div>
+              </div>
+            </div>
+          </div>
+          <div class="sp-cards">
+            <div class="rv fr mc"><div class="mc-yr">2016</div><div class="mc-t">Ritchie School of Engineering & Computer Science Building Opens</div><div class="mc-p">A new purpose-built facility for the Daniel Felix Ritchie School of Engineering and Computer Science expanded DU’s capacity in STEM disciplines.</div></div>
+            <div class="rv fr d2 mc"><div class="mc-yr">2017</div><div class="mc-t">Eighth Hockey Championship</div><div class="mc-p">The Pioneers won their eighth NCAA title, continuing their reign as the most successful program in college hockey.</div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-stat bg-sand" data-year="2022" data-label="R1">
+        <div class="rv d1 s-title">R1 Classification</div>
+        <div class="rv fs s-num c-crimson" data-count="5716">R1</div>
+        <div class="rv d2 s-label">A landmark year for DU. The Carnegie Classification designated DU as an R1 research university — the highest tier of research activity — making it the only private institution in the Rocky Mountain Region to achieve this distinction. The Pioneers also won their ninth NCAA hockey championship. And DU opened the 720-acre James C. Kennedy Mountain Campus in Larimer County, making it the only university to integrate both an urban and a mountain campus. </div>
+      </section>
+      
+
+      <section class="tl-panel p-story bg-crimson" data-year="2024" data-label="10th Championship">
+        <div class="st-content">
+          <div class="rv fl st-year c-lightgold">2024</div>
+          <div class="st-body">
+            <div class="st-right">
+              <h2 class="rv d1 st-headline">10th Hockey Championship — A Record</h2>
+              <div class="rv d2 st-rule"></div>
+              <p class="rv d3 st-text">Denver defeated Boston College to claim its record-breaking 10th NCAA Men’s Ice Hockey Championship — more than any program in history, breaking the tie with Michigan. Head coach David Carle, at age 34, became the youngest coach to win multiple national titles.</p>
+            </div>
+            <figure class="rv fr d2 st-media"><img src="https://du.widen.net/content/q3tfwzujff/jpeg/du-JulyAerials-2025-31cc.jpeg?keep=c&amp;crop=yes&amp;color=ffffffff&amp;quality=80&amp;u=wtq5vn" alt="Placeholder image for DU's 10th championship" loading="lazy"></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-ticker" data-year="2024" data-label="" style="background:var(--gold)">
+        <div class="tk-rail"><span>1958</span><span>1960</span><span>1961</span><span>1968</span><span>1969</span><span>2004</span><span>2005</span><span>2017</span><span>2022</span><span>2024</span><span>1958</span><span>1960</span><span>1961</span><span>1968</span><span>1969</span><span>2004</span><span>2005</span><span>2017</span><span>2022</span><span>2024</span></div>
+      </section>
+
+      <section class="tl-panel p-story bg-off" data-year="2025" data-label="WCC">
+        <div class="st-content">
+          <div class="rv fl st-year c-lightgold">2025</div>
+          <div class="st-body">
+            <div class="st-right">
+              <h2 class="rv d1 st-headline">DU Joins the West Coast Conference</h2>
+              <div class="rv d2 st-rule"></div>
+              <p class="rv d3 st-text">The University of Denver accepted an invitation to join the West Coast Conference beginning in the 2026–27 academic year, aligning nine athletic programs with a conference of academically prestigious, mostly private institutions including Gonzaga, Santa Clara, and Saint Mary’s. </p>
+            </div>
+            <figure class="rv fr d2 st-media"><img src="https://du.widen.net/content/q3tfwzujff/jpeg/du-JulyAerials-2025-31cc.jpeg?keep=c&amp;crop=yes&amp;color=ffffffff&amp;quality=80&amp;u=wtq5vn" alt="Placeholder image for West Coast Conference membership" loading="lazy"></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="tl-panel p-finale" data-year="2025" data-label="">
+        <div class="rv fs f-year">1864 –</div>
+        <div class="rv d2 f-sub">University of Denver</div>
+        <div class="rv d3 f-tag">Pioneering Since Day One</div>
+      </section>
+
+    </div>
+  </div>
+
+  <div class="scrubber" id="scrubber">
+    <div class="scrub-eras" id="scrubEras"></div>
+    <div class="scrub-track" id="scrubTrack">
+      <div class="scrub-fill" id="scrubFill"></div>
+    </div>
+  </div>
+</div>
+</div>
+</div>
+
+<script>
+(function() {
+  const outer = document.getElementById('tlOuter');
+  const sticky = document.getElementById('tlSticky');
+  const track = document.getElementById('tlTrack');
+  const prog = document.getElementById('tlProg');
+  const scrubTrack = document.getElementById('scrubTrack');
+  const scrubFill = document.getElementById('scrubFill');
+  const scrubEras = document.getElementById('scrubEras');
+  const panels = Array.from(track.querySelectorAll('.tl-panel'));
+  const reveals = Array.from(track.querySelectorAll('.rv'));
+  const N = panels.length;
+  const mobileMq = window.matchMedia('(max-width: 768px)');
+
+  const eras = [
+    { label: 'Founding', start: 1864, end: 1899, color: 'var(--crimson)', startPanel: 2 },
+    { label: 'Growth', start: 1900, end: 1945, color: 'var(--gold)', startPanel: 10 },
+    { label: 'Postwar', start: 1946, end: 1979, color: 'var(--navy)', startPanel: 17 },
+    { label: 'Renaissance', start: 1980, end: 2005, color: 'var(--garnet)', startPanel: 24 },
+    { label: 'Global', start: 2005, end: 2025, color: 'var(--blue-spruce)', startPanel: 30 }
+  ];
+
+  const yearMin = 1860;
+  const yearMax = 2030;
+  const yearSpan = yearMax - yearMin;
+
+  let mobilePanelIndex = 0;
+  let lastIsMobile = mobileMq.matches;
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let touchDeltaX = 0;
+  let touchDeltaY = 0;
+  let isHorizontalSwipe = false;
+  let ticking = false;
+
+  function yearToPercent(y) {
+    return ((y - yearMin) / yearSpan) * 100;
+  }
+
+  function getMetrics() {
+    const viewportWidth = sticky ? sticky.clientWidth : window.innerWidth;
+    const panelStarts = panels.map(panel => panel.offsetLeft);
+    const maxTx = Math.max(track.scrollWidth - viewportWidth, 0);
+    return { viewportWidth, panelStarts, maxTx };
+  }
+
+  function nearestPanelIndex(tx, panelStarts) {
+    let closestIdx = 0;
+    let minDist = Infinity;
+    panelStarts.forEach((start, idx) => {
+      const dist = Math.abs(start - tx);
+      if (dist < minDist) {
+        minDist = dist;
+        closestIdx = idx;
+      }
+    });
+    return closestIdx;
+  }
+
+  eras.forEach(era => {
+    const el = document.createElement('div');
+    el.className = 'scrub-era';
+    const leftPct = yearToPercent(era.start);
+    const widthPct = yearToPercent(era.end) - leftPct;
+    el.style.cssText = 'position:absolute;left:' + leftPct + '%;width:' + widthPct + '%;height:100%;border-bottom:3px solid transparent;transition:border-color 0.3s;';
+    el.innerHTML = '<span class="scrub-era-label">' + era.label + '</span>';
+    el.dataset.era = era.label;
+    scrubEras.appendChild(el);
+  });
+
+  const usedDecades = [1860, 1880, 1900, 1920, 1940, 1960, 1980, 2000, 2020];
+  const decadeEls = [];
+  usedDecades.forEach(y => {
+    const pct = yearToPercent(y);
+    const el = document.createElement('div');
+    el.className = 'scrub-decade';
+    el.style.left = pct + '%';
+    el.textContent = y;
+    el.dataset.year = y;
+    scrubTrack.appendChild(el);
+    decadeEls.push({ el, year: y });
+  });
+
+  const tooltip = document.createElement('div');
+  tooltip.className = 'scrub-tooltip';
+  scrubTrack.appendChild(tooltip);
+
+  const dotElements = [];
+  panels.forEach((panel, i) => {
+    const year = parseInt(panel.dataset.year, 10);
+    const label = panel.dataset.label || '';
+    if (!year || !label) return;
+
+    const pct = yearToPercent(year);
+    const dot = document.createElement('div');
+    dot.className = 'scrub-dot';
+    dot.style.left = pct + '%';
+    dot.dataset.panel = i;
+    dot.dataset.label = label;
+    dot.dataset.dotYear = year;
+    scrubTrack.appendChild(dot);
+    dotElements.push({ dot, panelIdx: i, year, pct, label });
+
+    dot.addEventListener('click', function(e) {
+      e.stopPropagation();
+      goToPanel(i);
+    });
+
+    dot.addEventListener('mouseenter', function() {
+      tooltip.textContent = year + ' — ' + label;
+      tooltip.style.left = pct + '%';
+      tooltip.classList.add('visible');
+    });
+
+    dot.addEventListener('mouseleave', function() {
+      const cur = dotElements.find(d => d.dot.classList.contains('current'));
+      if (cur) {
+        tooltip.textContent = cur.year + ' — ' + cur.label;
+        tooltip.style.left = cur.pct + '%';
+      } else {
+        tooltip.classList.remove('visible');
+      }
+    });
+  });
+
+  function getDesktopProgress() {
+    const maxScroll = outer.scrollHeight - window.innerHeight;
+    return maxScroll ? Math.min(Math.max(window.pageYOffset / maxScroll, 0), 1) : 0;
+  }
+
+  function getDesktopPanelIndex() {
+    const metrics = getMetrics();
+    const tx = getDesktopProgress() * metrics.maxTx;
+    return nearestPanelIndex(tx, metrics.panelStarts);
+  }
+
+  function setDimensions() {
+    const metrics = getMetrics();
+    if (mobileMq.matches) {
+      outer.style.height = window.innerHeight + 'px';
+    } else {
+      outer.style.height = (metrics.maxTx + window.innerHeight) + 'px';
+    }
+  }
+
+  function goToPanel(idx) {
+    const clamped = Math.max(0, Math.min(N - 1, idx));
+    const metrics = getMetrics();
+    const targetTx = metrics.panelStarts[clamped] || 0;
+
+    if (mobileMq.matches) {
+      mobilePanelIndex = clamped;
+      renderMobile(true);
+      return;
+    }
+
+    const maxScroll = outer.scrollHeight - window.innerHeight;
+    const scrollY = metrics.maxTx ? (targetTx / metrics.maxTx) * maxScroll : 0;
+    window.scrollTo({ top: scrollY, behavior: 'smooth' });
+  }
+
+  document.getElementById('scrubber').addEventListener('click', function(e) {
+    const rect = scrubTrack.getBoundingClientRect();
+    const pct = ((e.clientX - rect.left) / rect.width) * 100;
+    let closest = dotElements[0];
+    let minDist = Infinity;
+    dotElements.forEach(d => {
+      const dist = Math.abs(d.pct - pct);
+      if (dist < minDist) {
+        minDist = dist;
+        closest = d;
+      }
+    });
+    if (closest) goToPanel(closest.panelIdx);
+  });
+
+  function updateReveals(currentPanel) {
+    panels.forEach((panel, idx) => {
+      const visible = Math.abs(idx - currentPanel) <= 1;
+      panel.querySelectorAll('.rv').forEach(el => el.classList.toggle('vis', visible));
+    });
+  }
+
+  function updateSharedUI(currentPanel, tx, progress) {
+    track.style.transform = 'translateX(' + (-tx) + 'px)';
+    prog.style.width = (progress * 100) + '%';
+
+    const currentYear = parseInt(panels[currentPanel] && panels[currentPanel].dataset.year, 10) || 1864;
+    const currentPct = yearToPercent(currentYear);
+    scrubFill.style.width = currentPct + '%';
+
+    let currentDot = null;
+    dotElements.forEach(d => {
+      const isPassed = d.year < currentYear;
+      const isCurrent = d.panelIdx === currentPanel;
+      d.dot.classList.toggle('passed', isPassed && !isCurrent);
+      d.dot.classList.toggle('current', isCurrent);
+      if (isCurrent) currentDot = d;
+    });
+
+    if (currentDot && currentDot.label) {
+      tooltip.textContent = currentDot.year + ' — ' + currentDot.label;
+      tooltip.style.left = currentDot.pct + '%';
+      tooltip.classList.add('visible');
+    } else {
+      tooltip.classList.remove('visible');
+    }
+
+    decadeEls.forEach(d => {
+      d.el.classList.toggle('is-active', currentYear >= d.year && currentYear < d.year + 20);
+    });
+    if (currentYear >= 2020) {
+      const last = decadeEls[decadeEls.length - 1];
+      if (last) last.el.classList.add('is-active');
+    }
+
+    const activeEra = eras.find(era => currentYear >= era.start && currentYear <= era.end) || eras[0];
+    Array.from(scrubEras.children).forEach(el => {
+      const isActive = el.dataset.era === activeEra.label;
+      el.classList.toggle('active', isActive);
+      el.style.borderBottomColor = isActive ? activeEra.color : 'transparent';
+    });
+
+    updateReveals(currentPanel);
+  }
+
+  function renderDesktop() {
+    const metrics = getMetrics();
+    const progress = getDesktopProgress();
+    const tx = progress * metrics.maxTx;
+    const currentPanel = nearestPanelIndex(tx, metrics.panelStarts);
+    track.style.transition = '';
+    updateSharedUI(currentPanel, tx, progress);
+  }
+
+  function renderMobile(animate) {
+    const metrics = getMetrics();
+    const tx = metrics.panelStarts[mobilePanelIndex] || 0;
+    const progress = metrics.maxTx ? tx / metrics.maxTx : 0;
+    track.style.transition = animate ? 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+    updateSharedUI(mobilePanelIndex, tx, progress);
+  }
+
+  function render() {
+    if (mobileMq.matches) {
+      renderMobile(false);
+    } else {
+      renderDesktop();
+    }
+  }
+
+  function onScroll() {
+    if (mobileMq.matches || ticking) return;
+    ticking = true;
+    requestAnimationFrame(function() {
+      renderDesktop();
+      ticking = false;
+    });
+  }
+
+  function onTouchStart(e) {
+    if (!mobileMq.matches || !e.touches.length) return;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+    touchDeltaX = 0;
+    touchDeltaY = 0;
+    isHorizontalSwipe = false;
+    track.style.transition = 'none';
+  }
+
+  function onTouchMove(e) {
+    if (!mobileMq.matches || !e.touches.length) return;
+    touchDeltaX = e.touches[0].clientX - touchStartX;
+    touchDeltaY = e.touches[0].clientY - touchStartY;
+
+    if (Math.abs(touchDeltaX) > Math.abs(touchDeltaY) && Math.abs(touchDeltaX) > 12) {
+      isHorizontalSwipe = true;
+      e.preventDefault();
+
+      const metrics = getMetrics();
+      const baseTx = metrics.panelStarts[mobilePanelIndex] || 0;
+      let dragTx = baseTx - touchDeltaX;
+      const minTx = 0;
+      const maxTx = metrics.maxTx;
+
+      if (dragTx < minTx) dragTx = minTx - ((minTx - dragTx) * 0.35);
+      if (dragTx > maxTx) dragTx = maxTx + ((dragTx - maxTx) * 0.35);
+
+      track.style.transform = 'translateX(' + (-dragTx) + 'px)';
+    }
+  }
+
+  function onTouchEnd() {
+    if (!mobileMq.matches) return;
+
+    if (isHorizontalSwipe && Math.abs(touchDeltaX) > 40) {
+      if (touchDeltaX < 0) {
+        mobilePanelIndex = Math.min(N - 1, mobilePanelIndex + 1);
+      } else {
+        mobilePanelIndex = Math.max(0, mobilePanelIndex - 1);
+      }
+    }
+
+    renderMobile(true);
+
+    touchStartX = 0;
+    touchStartY = 0;
+    touchDeltaX = 0;
+    touchDeltaY = 0;
+    isHorizontalSwipe = false;
+  }
+
+  window.addEventListener('resize', function() {
+    const wasMobile = lastIsMobile;
+    const isMobile = mobileMq.matches;
+
+    if (!wasMobile && isMobile) {
+      mobilePanelIndex = getDesktopPanelIndex();
+    }
+
+    lastIsMobile = isMobile;
+    setDimensions();
+
+    if (wasMobile && !isMobile) {
+      goToPanel(mobilePanelIndex);
+      return;
+    }
+
+    render();
+  });
+
+  window.addEventListener('scroll', onScroll, { passive: true });
+
+  const swipeSurface = document.getElementById('tlSticky');
+  swipeSurface.addEventListener('touchstart', onTouchStart, { passive: true });
+  swipeSurface.addEventListener('touchmove', onTouchMove, { passive: false });
+  swipeSurface.addEventListener('touchend', onTouchEnd, { passive: true });
+
+  track.querySelectorAll('.p-story').forEach(panel => {
+    const year = panel.querySelector('.st-year');
+    const text = panel.querySelector('.st-right');
+    if (year && text && text.firstElementChild !== year) {
+      text.insertBefore(year, text.firstChild);
+    }
+  });
+
+  setDimensions();
+  if (mobileMq.matches) mobilePanelIndex = 0;
+
+  reveals.forEach((el, i) => {
+    if (i < 4) el.classList.add('vis');
+  });
+
+  render();
+})();
+
+
+  document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.sp-cards .mc').forEach(function (card) {
+    card.addEventListener('click', function () {
+      const isOpen = card.classList.contains('is-open');
+
+      document.querySelectorAll('.sp-cards .mc.is-open').forEach(function (openCard) {
+        openCard.classList.remove('is-open');
+        openCard.setAttribute('aria-expanded', 'false');
+      });
+
+      if (!isOpen) {
+        card.classList.add('is-open');
+        card.setAttribute('aria-expanded', 'true');
+      }
+    });
+
+    card.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        card.click();
+      }
+    });
+  });
+});
+
+</script>
+</body>
+</html>
